@@ -1,12 +1,18 @@
 from datetime import datetime
 import pandas as pd
+from pymongo import UpdateOne
 
-from airflow import DAG, Dataset
+from airflow import DAG
 from airflow.decorators import task
 from airflow.providers.mongo.hooks.mongo import MongoHook
 
 PROCESSED_FILE_PATH = "/opt/airflow/data/processed_tiktok_reviews.csv"
-PROCESSED_DATASET = Dataset(f"file://{PROCESSED_FILE_PATH}")
+from config import PROCESSED_FILE_PATH, PROCESSED_DATASET
+
+MONGO_CONN_ID = "mongo_default"
+MONGO_DB = "tiktok_db"
+MONGO_COLLECTION = "tiktok_reviews"
+BATCH_SIZE = 50000
 
 with DAG(
     dag_id="load_tiktok_to_mongodb",
@@ -17,18 +23,26 @@ with DAG(
 
     @task(task_id="load_to_mongo")
     def type_casting():
-        df = pd.read_csv(PROCESSED_FILE_PATH)
+        df = pd.read_csv(PROCESSED_FILE_PATH, keep_default_na=False)
         df["created_date"] = pd.to_datetime(df["created_date"], errors="coerce")
         df["created_date"] = df["created_date"].astype(object).where(df["created_date"].notna(), None)
-        df["content"] = df["content"].fillna("").astype(str)
+        
+        str_cols = df.select_dtypes(include=["object", "string"]).columns.difference(["created_date"])
+        df[str_cols] = df[str_cols].replace("", "-").fillna("-")
 
-        hook = MongoHook(mongo_conn_id="mongo_default")
-        collection = hook.get_collection(mongo_collection="tiktok_reviews", mongo_db="tiktok_db")
-        collection.delete_many({})
+        hook = MongoHook(mongo_conn_id=MONGO_CONN_ID)
+        collection = hook.get_collection(mongo_collection=MONGO_COLLECTION, mongo_db=MONGO_DB)
 
-        for start in range(0, len(df), 50000):
-            batch = df.iloc[start : start + 50000].to_dict(orient="records")
-            collection.insert_many(batch)
-            print(f"Inserted {start + len(batch)} / {len(df)} records")
+        total_rows = len(df)
+        for start in range(0, total_rows, BATCH_SIZE):
+            batch = df.iloc[start : start + BATCH_SIZE].to_dict(orient="records")
+            operations = [
+                UpdateOne({"reviewId": doc["reviewId"]}, {"$set": doc}, upsert=True)
+                for doc in batch
+            ]
+            if operations:
+                collection.bulk_write(operations, ordered=False)
+            print(f"Upserted {start + len(batch)} / {total_rows} records")
 
-    type_casting()
+    load_to_mongodb()
+    
