@@ -48,4 +48,27 @@
 2. Открыть Airflow (`http://localhost:8080`), зайти в **Admin → Connections**:
    - Настроить подключение `mongo_default`: `Connection Type`: `MongoDB`, `Host`: `mongodb`, `Port`: `27017`, логин и пароль из `docker-compose.yaml`, `Extra`: `{"authSource": "admin"}`.
    - Проверить наличие стандартного подключения `fs_default` (`Connection Type`: `File (path)`). Полный путь
-   
+
+## Запросы в MongoDB Compass
+
+После загрузки данных выполнены 3 проверочных запроса к коллекции `tiktok_reviews`:
+
+1. **Топ-5 самых частых комментариев** (`"Good"`, `"Nice"`, `"Nice app"`, `"Good app"`, `"Great"`).
+2. **Все отзывы, где текст короче 5 символов**.
+3. **Средняя оценка (`score`) за каждый день** (с датой в формате `ISODate` / `timestamp`).
+
+## Скриншоты
+
+### Работа DAG-ов в Airflow
+![Airflow DAGs](screenshots/airflow_dags.png)
+
+### Результаты запросов в MongoDB Compass
+
+**1. Топ-5 самых популярных комментариев**
+![Top 5 Comments](screenshots/query1_top_comments.png)
+
+**2. Комментарии короче 5 символов**
+![Short Comments](screenshots/query2_short_comments.png)
+
+**3. Средний рейтинг за каждый день**
+![Daily Average Rating](screenshots/query3_daily_rating.png)
