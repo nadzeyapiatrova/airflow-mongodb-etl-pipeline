@@ -17,7 +17,7 @@ from config import (
     PROCESSED_DATASET,
 )
 
-CLEAN_TEXT_PATTERN = r"[^a-zA-Zа-яА-ЯёЁ\s.,!?;:'\"()-]"
+CLEAN_TEXT_PATTERN = r"[^\w\s.,!?;:'\"()-]|_"
 
 with DAG(
     dag_id="process_data_tiktok",
@@ -57,7 +57,7 @@ with DAG(
             df.to_csv(STEP2_FILE_PATH, index=False)
             return STEP2_FILE_PATH
 
-        @task(task_id="remove_characters", outlets=[PROCESSED_DATASET])
+        @task(task_id="remove_characters")
         def remove_characters(input_path: str) -> str:
             df = pd.read_csv(input_path, keep_default_na=False)
             cleaned = (
@@ -70,16 +70,17 @@ with DAG(
             df.to_csv(PROCESSED_FILE_PATH, index=False)
             return PROCESSED_FILE_PATH
 
-        @task(task_id="cleanup_temp_files")
-        def cleanup_temp_files(_: str) -> None:
-            for temp_path in (STEP1_FILE_PATH, STEP2_FILE_PATH):
-                if os.path.exists(temp_path):
-                    os.remove(temp_path)
-
         s1 = replace_null()
         s2 = sort_data(s1)
         s3 = remove_characters(s2)
-        cleanup_temp_files(s3)
+
+    @task(task_id="cleanup_temp_files", outlets=[PROCESSED_DATASET])
+    def cleanup_temp_files(_: str) -> None:
+        for temp_path in (STEP1_FILE_PATH, STEP2_FILE_PATH):
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+
+    cleanup_task = cleanup_temp_files(s3) 
 
     @task.branch(task_id="check_if_file_empty")
     def check_file_empty() -> str:
@@ -97,5 +98,4 @@ with DAG(
 
     wait_for_file >> branch_task
     branch_task >> Label("File is empty") >> log_empty
-    branch_task >> Label("File has data") >> processing_group
-    
+    branch_task >> Label("File has data") >> processing_group >> cleanup_task

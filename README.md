@@ -47,7 +47,8 @@
    ```
 2. Открыть Airflow (`http://localhost:8080`), зайти в **Admin → Connections**:
    - Настроить подключение `mongo_default`: `Connection Type`: `MongoDB`, `Host`: `mongodb`, `Port`: `27017`, логин и пароль из `docker-compose.yaml`, `Extra`: `{"authSource": "admin"}`.
-   - Проверить наличие стандартного подключения `fs_default` (`Connection Type`: `File (path)`). Полный путь
+   - Проверить наличие стандартного подключения `fs_default` (`Connection Type`: `File (path)`). Полный путь к исходному файлу задан явно через константу `RAW_FILE_PATH` в `dags/config.py`, поэтому дополнительная настройка `path` внутри `fs_default` не требуется.
+3. Положить исходный CSV-файл в папку `data/` и включить оба DAG-а в интерфейсе Airflow.
 
 ## Запросы в MongoDB Compass
 

@@ -6,7 +6,6 @@ from airflow import DAG
 from airflow.decorators import task
 from airflow.providers.mongo.hooks.mongo import MongoHook
 
-PROCESSED_FILE_PATH = "/opt/airflow/data/processed_tiktok_reviews.csv"
 from config import PROCESSED_FILE_PATH, PROCESSED_DATASET
 
 MONGO_CONN_ID = "mongo_default"
@@ -22,7 +21,7 @@ with DAG(
 ) as dag:
 
     @task(task_id="load_to_mongo")
-    def type_casting():
+    def load_to_mongodb():
         df = pd.read_csv(PROCESSED_FILE_PATH, keep_default_na=False)
         df["created_date"] = pd.to_datetime(df["created_date"], errors="coerce")
         df["created_date"] = df["created_date"].astype(object).where(df["created_date"].notna(), None)
@@ -32,7 +31,8 @@ with DAG(
 
         hook = MongoHook(mongo_conn_id=MONGO_CONN_ID)
         collection = hook.get_collection(mongo_collection=MONGO_COLLECTION, mongo_db=MONGO_DB)
-
+        collection.create_index("reviewId", unique=True)
+        
         total_rows = len(df)
         for start in range(0, total_rows, BATCH_SIZE):
             batch = df.iloc[start : start + BATCH_SIZE].to_dict(orient="records")
@@ -45,4 +45,3 @@ with DAG(
             print(f"Upserted {start + len(batch)} / {total_rows} records")
 
     load_to_mongodb()
-    
